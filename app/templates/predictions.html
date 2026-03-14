@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Predictions{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>🎯 Predictions</h1>
+    <p>Hasil prediksi model — probabilitas kemenangan untuk setiap matchup tim di NCAA Tournament 2026.</p>
+</div>
+
+{% if not has_predictions %}
+<div class="alert-box warning">
+    ⚠️ Belum ada prediksi. Jalankan <code>python run_pipeline.py</code> terlebih dahulu untuk generate predictions.
+</div>
+{% else %}
+
+<div class="stats-grid">
+    {% for stage, stats in pred_stats.items() %}
+    <div class="stat-card {{ 'blue' if stage == 'stage1' else 'green' }}">
+        <div class="label">{{ 'Stage 1 (2022-2025)' if stage == 'stage1' else 'Stage 2 (2026)' }}</div>
+        <div class="value">{{ '{:,}'.format(stats.count) }}</div>
+        <div class="detail">predictions</div>
+    </div>
+    <div class="stat-card {{ 'purple' if stage == 'stage1' else 'orange' }}">
+        <div class="label">{{ stage|upper }} Confident Wins</div>
+        <div class="value">{{ '{:,}'.format(stats.confident_wins) }}</div>
+        <div class="detail">prob > 80% | tossups: {{ '{:,}'.format(stats.tossups) }}</div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="icon" style="background: rgba(59, 130, 246, 0.15)">📊</div>
+            <h3>Prediction Distribution</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="predDistChart"></canvas>
+        </div>
+        <div class="desc-box">
+            <strong>Insight:</strong> Distribusi yang baik seharusnya memiliki banyak prediksi mendekati 0.5 (matchup
+            seimbang) dan ekor di kedua sisi (prediksi confident).
+            Distribusi yang terlalu terpusat di 0.5 menandakan model kurang informatif.
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <div class="icon" style="background: rgba(16, 185, 129, 0.15)">🔍</div>
+            <h3>Cari Tim</h3>
+        </div>
+        <div class="search-box">
+            <div class="search-wrapper">
+                <input type="text" id="teamSearch" placeholder="Ketik nama tim (e.g. Duke, Kentucky)..." />
+            </div>
+            <button onclick="searchTeam()">Cari</button>
+        </div>
+        <div id="search-results"></div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 1.5rem">
+    <div class="card-header">
+        <div class="icon" style="background: rgba(16, 185, 129, 0.15)">🏆</div>
+        <h3>Prediksi Paling Confident (Lower-ID Team Wins)</h3>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Team A</th>
+                <th>vs</th>
+                <th>Team B</th>
+                <th>Prob A Wins</th>
+                <th>Confidence</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in sample_preds %}
+            <tr>
+                <td style="color: var(--text-primary); font-weight: 500">{{ p.team_a }}</td>
+                <td style="color: var(--text-muted)">vs</td>
+                <td style="color: var(--text-primary)">{{ p.team_b }}</td>
+                <td>{{ '%.1f' % (p.pred * 100) }}%</td>
+                <td>
+                    <div class="prob-bar" style="width: 120px">
+                        <div class="prob-fill"
+                            style="width: {{ (p.pred * 100)|round(1) }}%; background: {% if p.pred > 0.8 %}var(--accent-green){% elif p.pred > 0.6 %}var(--accent-blue){% else %}var(--accent-orange){% endif %}">
+                        </div>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div class="icon" style="background: rgba(245, 158, 11, 0.15)">🎲</div>
+        <h3>Matchup Paling Seimbang (Toss-ups)</h3>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Team A</th>
+                <th>vs</th>
+                <th>Team B</th>
+                <th>Prob A Wins</th>
+                <th>Uncertainty</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in tossup_preds %}
+            <tr>
+                <td style="color: var(--text-primary); font-weight: 500">{{ p.team_a }}</td>
+                <td style="color: var(--text-muted)">vs</td>
+                <td style="color: var(--text-primary)">{{ p.team_b }}</td>
+                <td>{{ '%.1f' % (p.pred * 100) }}%</td>
+                <td><span class="badge badge-orange">50/50</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if has_predictions %}
+<script>
+    // Prediction distribution chart
+    new Chart(document.getElementById('predDistChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ hist_labels| safe }},
+        datasets: [{
+            label: 'Predictions',
+            data: {{ hist_vals| safe }},
+        backgroundColor: {{ hist_vals| safe }}.map((_, i, arr) => {
+            const mid = arr.length / 2;
+            const dist = Math.abs(i - mid) / mid;
+            return `hsla(${200 + dist * 120}, 70%, 55%, 0.7)`;
+        }),
+        borderRadius: 4,
+        }]
+    },
+        options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { ticks: { color: '#64748b', maxTicksLimit: 10, font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.03)' } }
+        }
+    }
+});
+
+    // Team search
+    function searchTeam() {
+        const name = document.getElementById('teamSearch').value.trim();
+        if (!name) return;
+
+        const resultsDiv = document.getElementById('search-results');
+        resultsDiv.innerHTML = '<p style="color: var(--text-muted); font-size: 0.85rem">Searching...</p>';
+
+        fetch(`/api/search-matchup?team=${encodeURIComponent(name)}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    resultsDiv.innerHTML = `<p style="color: var(--accent-orange); font-size: 0.85rem">${data.error}</p>`;
+                    return;
+                }
+
+                let html = `<p style="color: var(--accent-green); font-size: 0.85rem; margin-bottom: 8px">🏀 ${data.team} — ${data.results.length} matchups</p>`;
+                data.results.forEach(m => {
+                    const color = m.prob_win > 70 ? 'var(--accent-green)' : m.prob_win > 50 ? 'var(--accent-blue)' : 'var(--accent-orange)';
+                    html += `<div class="search-result-item">
+                    <span class="opp">vs ${m.opponent}</span>
+                    <span class="prob" style="color: ${color}">${m.prob_win}%</span>
+                </div>`;
+                });
+                resultsDiv.innerHTML = html;
+            })
+            .catch(() => {
+                resultsDiv.innerHTML = '<p style="color: var(--accent-red); font-size: 0.85rem">Error searching. Try again.</p>';
+            });
+    }
+
+    document.getElementById('teamSearch').addEventListener('keypress', e => {
+        if (e.key === 'Enter') searchTeam();
+    });
+</script>
+{% endif %}
+{% endblock %}

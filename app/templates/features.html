@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Feature Engineering{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>🔬 Feature Engineering</h1>
+    <p>Detail fitur yang digunakan model — bagaimana raw data ditransformasi menjadi sinyal prediktif untuk setiap matchup tim.</p>
+</div>
+
+{% if sorted_importance %}
+<div class="card" style="margin-bottom: 1.5rem">
+    <div class="card-header">
+        <div class="icon" style="background: rgba(59, 130, 246, 0.15)">📊</div>
+        <div>
+            <h3>Feature Importance (XGBoost)</h3>
+            <div class="subtitle">Seberapa penting setiap fitur dalam keputusan prediksi model</div>
+        </div>
+    </div>
+    <div class="chart-container" style="height: 400px">
+        <canvas id="importanceChart"></canvas>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 1.5rem">
+    <div class="card-header">
+        <div class="icon" style="background: rgba(245, 158, 11, 0.15)">📋</div>
+        <h3>Feature Importance Ranking</h3>
+    </div>
+    {% for name, val in sorted_importance %}
+    {% set pct = (val / sorted_importance[0][1] * 100) if sorted_importance[0][1] > 0 else 0 %}
+    <div class="feature-bar">
+        <span class="name">{{ name }}</span>
+        <div class="bar-wrap">
+            <div class="bar-fill" style="width: {{ pct|round(1) }}%"></div>
+        </div>
+        <span class="val">{{ '%.3f' % val }}</span>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="alert-box warning">
+    ⚠️ Belum ada data feature importance. Jalankan <code>python run_pipeline.py</code> terlebih dahulu.
+</div>
+{% endif %}
+
+<h2 style="margin-bottom: 1rem; font-size: 1.3rem">📖 Penjelasan Setiap Fitur</h2>
+
+<div class="grid-2">
+    {% for fname, fdesc in feature_desc.items() %}
+    <div class="card" style="margin-bottom: 0">
+        <h3 style="font-size: 0.95rem; color: var(--accent-blue)">{{ fname }}</h3>
+        <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.5rem; line-height: 1.7">
+            {{ fdesc }}
+        </p>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card" style="margin-top: 1.5rem">
+    <div class="card-header">
+        <div class="icon" style="background: rgba(6, 182, 212, 0.15)">⚙️</div>
+        <h3>Feature Engineering Pipeline</h3>
+    </div>
+    <div class="desc-box" style="border-left-color: var(--accent-cyan)">
+        <p><strong>Langkah 1 — Season Stats:</strong> Agregasi win/loss record, rata-rata skor, dan margin per tim per musim dari data regular season compact.</p>
+        <p style="margin-top: 0.5rem"><strong>Langkah 2 — Advanced Stats:</strong> Dari detailed box scores, hitung FG%, 3P%, FT%, rebound margin, assist/TO ratio, offensive/defensive efficiency, dan tempo.</p>
+        <p style="margin-top: 0.5rem"><strong>Langkah 3 — Elo Rating:</strong> Sistem rating dinamis (K=32) yang update setiap pertandingan. Tim dimulai dari 1500, dan ada regresi ke mean setiap awal musim (75% carry-over).</p>
+        <p style="margin-top: 0.5rem"><strong>Langkah 4 — Massey Ordinals:</strong> Rata-rata ranking dari 7+ sistem ranking pakar (KenPom, Sagarin, dll) pada akhir regular season (day 133).</p>
+        <p style="margin-top: 0.5rem"><strong>Langkah 5 — Matchup Features:</strong> Semua fitur dihitung sebagai selisih (TeamA - TeamB) untuk setiap kemungkinan pasangan tim di turnamen.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if sorted_importance %}
+<script>
+const featureNames = {{ feature_names|safe }};
+const featureValues = {{ feature_values|safe }};
+
+new Chart(document.getElementById('importanceChart'), {
+    type: 'bar',
+    data: {
+        labels: featureNames,
+        datasets: [{
+            label: 'Importance',
+            data: featureValues,
+            backgroundColor: featureNames.map((_, i) => {
+                const hue = 210 + i * 15;
+                return `hsla(${hue % 360}, 70%, 55%, 0.7)`;
+            }),
+            borderRadius: 6,
+        }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.03)' } },
+            y: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } }
+        }
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

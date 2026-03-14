@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<!-- Hero Section (Landing Page Style) -->
+<div class="hero-section">
+    <div class="hero-badge">⭐⭐ Kaggle Ready Pipeline 2026</div>
+    <h1>The future of NCAA predictions.</h1>
+    <p>Predict March Madness with surgical precision. Powered by Isotonic Calibrated XGBoost and Massey Ordinal
+        consensus.</p>
+
+    <div class="hero-buttons">
+        <a href="/predictions" class="btn-primary">Explore Predictions</a>
+        <a href="/model" class="btn-secondary">View Model Strategy</a>
+    </div>
+
+    <div
+        style="margin-top: 2.5rem; display: inline-block; padding: 10px 20px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; color: var(--text-secondary); font-size: 0.9rem;">
+        Developed by <strong style="color: white;">Sahrul Adicandra Effendy</strong><br>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Mahasiswa Teknologi Sains Data, Universitas
+            Airlangga</span>
+    </div>
+</div>
+
+{% if not stats.has_predictions %}
+<div class="alert-box warning">
+    <span>⚠️</span>
+    <div>Pipeline belum dijalankan. Jalankan <code>python run_pipeline.py</code> untuk generate predictions, lalu
+        refresh halaman ini.</div>
+</div>
+{% else %}
+<div class="alert-box success">
+    <span>✅</span>
+    <div>Pipeline telah berjalan sukses. Evaluasi Isotonic Calibration sangat Superior!</div>
+</div>
+{% endif %}
+
+<!-- Large Key Metrics Grid -->
+{% if stats.metrics %}
+<div class="grid-2">
+    <div class="card" style="box-shadow: 0 0 30px rgba(59, 130, 246, 0.1);">
+        <div class="metric-big">
+            <div class="value">{{ '%.4f' % stats.metrics.mens.xgb_brier }}</div>
+            <div class="label">Men's Brier Score (100% XGBoost)</div>
+        </div>
+    </div>
+    <div class="card" style="box-shadow: 0 0 30px rgba(139, 92, 246, 0.1);">
+        <div class="metric-big">
+            <div class="value">{{ '%.4f' % stats.metrics.womens.xgb_brier }}</div>
+            <div class="label">Women's Brier Score (100% XGBoost)</div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Dataset Stats Grid -->
+<div class="stats-grid">
+    <div class="stat-card blue">
+        <div class="label">Men's Teams</div>
+        <div class="value">{{ stats.total_teams_m }}</div>
+        <div class="detail">Seasons: {{ stats.seasons_m }}</div>
+    </div>
+    <div class="stat-card purple">
+        <div class="label">Women's Teams</div>
+        <div class="value">{{ stats.total_teams_w }}</div>
+        <div class="detail">Seasons: {{ stats.seasons_w }}</div>
+    </div>
+    <div class="stat-card green">
+        <div class="label">Regular Season Games</div>
+        <div class="value">{{ '{:,}'.format(stats.total_rs_games_m + stats.total_rs_games_w) }}</div>
+        <div class="detail">M: {{ '{:,}'.format(stats.total_rs_games_m) }} | W: {{ '{:,}'.format(stats.total_rs_games_w)
+            }}</div>
+    </div>
+    <div class="stat-card orange">
+        <div class="label">Tournament Games</div>
+        <div class="value">{{ '{:,}'.format(stats.total_tourney_games_m + stats.total_tourney_games_w) }}</div>
+        <div class="detail">M: {{ '{:,}'.format(stats.total_tourney_games_m) }} | W: {{
+            '{:,}'.format(stats.total_tourney_games_w) }}</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="icon"
+                style="background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.3); color: #4ade80;">🎯
+            </div>
+            <div>
+                <h3>Tentang Kompetisi</h3>
+            </div>
+        </div>
+        <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.8">
+            <strong>March Machine Learning Mania</strong> adalah kompetisi tahunan di Kaggle dimana peserta memprediksi
+            hasil NCAA Basketball Tournament (March Madness) menggunakan machine learning.
+            <br><br>
+            <strong>Evaluasi:</strong> Brier Score — semakin kecil semakin baik. Model kita menembus angka
+            <strong>0.094</strong> (Pria) dan <strong>0.062</strong> (Wanita).<br>
+            <strong>Output:</strong> Probabilitas kemenangan (0-1) untuk setiap kemungkinan matchup di Stage 1 & 2.
+        </p>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <div class="icon"
+                style="background: rgba(139, 92, 246, 0.1); border-color: rgba(139, 92, 246, 0.3); color: #a78bfa;">🔧
+            </div>
+            <div>
+                <h3>Pipeline Overview</h3>
+            </div>
+        </div>
+        <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.8; margin-top: 10px;">
+        <ul style="list-style-type: none; padding-left: 0; color: var(--text-secondary); font-size: 0.95rem;">
+            <li style="margin-bottom: 8px;">1. <strong style="color:white">Data Loading:</strong> 35 CSV files (180 MB)
+            </li>
+            <li style="margin-bottom: 8px;">2. <strong style="color:white">Feature Engineering:</strong> Elo, Massey
+                Ordinals, Efficiency</li>
+            <li style="margin-bottom: 8px;">3. <strong style="color:white">Model Training:</strong> Isotonic Calibrated
+                XGBoost</li>
+            <li style="margin-bottom: 8px;">4. <strong style="color:white">Prediction:</strong> 650K+ matchup
+                probabilities in 3.6s</li>
+            <li style="margin-bottom: 8px;">5. <strong style="color:white">Submission:</strong> Kaggle-ready CSV files
+            </li>
+        </ul>
+        </p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 2rem; margin-top: 2rem;">
+    <div class="card-header">
+        <div class="icon"
+            style="background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.3); color: #60a5fa;">📁</div>
+        <div>
+            <h3>Dataset Files Bank</h3>
+            <div class="subtitle">{{ csv_files|length }} files in data/ directory</div>
+        </div>
+    </div>
+    <div class="file-list">
+        {% for f in csv_files %}
+        <div class="file-item">
+            <span class="fname">{{ f.name }}</span>
+            <span class="frows">{{ f.rows }} rows</span>
+            <span class="fsize">{{ f.size_kb }} KB</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% endblock %}

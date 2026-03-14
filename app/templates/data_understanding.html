@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Data Understanding{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>📊 Data Understanding</h1>
+    <p>Eksplorasi mendalam dataset NCAA basketball — distribusi skor, performa seed, dan tim terbaik sepanjang masa.</p>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="icon" style="background: rgba(59, 130, 246, 0.15)">📈</div>
+            <h3>Games per Season (Men's)</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="gamesChart"></canvas>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <div class="icon" style="background: rgba(139, 92, 246, 0.15)">📊</div>
+            <h3>Score Distribution (2021-2025)</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="scoreChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 1.5rem">
+    <div class="card-header">
+        <div class="icon" style="background: rgba(16, 185, 129, 0.15)">🌱</div>
+        <div>
+            <h3>Tournament Seed Performance</h3>
+            <div class="subtitle">Win rate by seed number across all NCAA tournaments</div>
+        </div>
+    </div>
+    <div class="chart-container" style="height: 350px">
+        <canvas id="seedChart"></canvas>
+    </div>
+    <div class="desc-box" style="margin-top: 1rem">
+        <strong>Insight:</strong> Seed 1 teams win ~85% of their tournament games. Seed 16 teams almost never win (only 2 upsets in men's history). 
+        The seeding system is already a powerful predictor — this is why <strong>SeedDiff</strong> is our most important feature.
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="icon" style="background: rgba(245, 158, 11, 0.15)">🏆</div>
+            <h3>Top 15 Winningest Teams (All-Time Regular Season)</h3>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr><th>Team</th><th>Wins</th><th>Losses</th><th>Win %</th></tr>
+            </thead>
+            <tbody>
+                {% for t in top_teams %}
+                <tr>
+                    <td style="color: var(--text-primary); font-weight: 500">{{ t.name }}</td>
+                    <td><span class="badge badge-green">{{ t.wins }}</span></td>
+                    <td><span class="badge badge-red">{{ t.losses }}</span></td>
+                    <td>{{ t.win_rate }}%</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <div class="icon" style="background: rgba(239, 68, 68, 0.15)">💥</div>
+            <h3>Top Upsets in Round 1 (All-Time)</h3>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr><th>Upset Matchup</th><th>Count</th></tr>
+            </thead>
+            <tbody>
+                {% for upset, count in top_upsets %}
+                <tr>
+                    <td style="color: var(--text-primary)">Seed {{ upset }}</td>
+                    <td><span class="badge badge-orange">{{ count }}x</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="desc-box">
+            <strong>Insight:</strong> Upset 12-over-5 adalah yang paling sering terjadi di Round 1. 
+            Ini karena perbedaan seed relatif kecil (hanya 7), dan banyak pelatih meremehkan tim seed 12 yang sering kali juara conference tournament dari liga mid-major.
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Games per season chart
+new Chart(document.getElementById('gamesChart'), {
+    type: 'line',
+    data: {
+        labels: {{ season_labels|safe }},
+        datasets: [{
+            label: 'Regular Season Games',
+            data: {{ season_games|safe }},
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 2,
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { ticks: { color: '#64748b', maxTicksLimit: 10 }, grid: { color: 'rgba(255,255,255,0.03)' } },
+            y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.03)' } }
+        }
+    }
+});
+
+// Score distribution chart
+new Chart(document.getElementById('scoreChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ score_bins|safe }},
+        datasets: [{
+            label: 'Games',
+            data: {{ score_hist|safe }},
+            backgroundColor: 'rgba(139, 92, 246, 0.6)',
+            borderColor: '#8b5cf6',
+            borderWidth: 1,
+            borderRadius: 4,
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { ticks: { color: '#64748b', maxTicksLimit: 10 }, grid: { display: false } },
+            y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.03)' } }
+        }
+    }
+});
+
+// Seed performance chart
+const seedData = {{ seed_perf|tojson }};
+new Chart(document.getElementById('seedChart'), {
+    type: 'bar',
+    data: {
+        labels: seedData.map(s => 'Seed ' + s.seed),
+        datasets: [{
+            label: 'Win Rate (%)',
+            data: seedData.map(s => s.win_rate),
+            backgroundColor: seedData.map(s => {
+                const hue = 120 - (s.seed - 1) * 7;
+                return `hsla(${hue}, 70%, 50%, 0.7)`;
+            }),
+            borderRadius: 6,
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+            y: { ticks: { color: '#64748b', callback: v => v + '%' }, grid: { color: 'rgba(255,255,255,0.03)' }, max: 100 }
+        }
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Model & Strategy{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>🧠 Model & Strategy</h1>
+    <p>Perbandingan model prediksi, strategi yang digunakan, dan insight tentang metrik evaluasi.</p>
+</div>
+
+{% if metrics %}
+<div class="stats-grid">
+    <div class="stat-card blue">
+        <div class="label">Men's Best Brier</div>
+        <div class="value">{{ '%.4f' % metrics.mens.ensemble_brier }}</div>
+        <div class="detail">Ensemble (LR + XGB)</div>
+    </div>
+    <div class="stat-card purple">
+        <div class="label">Women's Best Brier</div>
+        <div class="value">{{ '%.4f' % metrics.womens.ensemble_brier }}</div>
+        <div class="detail">Ensemble (LR + XGB)</div>
+    </div>
+    <div class="stat-card green">
+        <div class="label">Training Samples (M)</div>
+        <div class="value">{{ metrics.mens.num_samples }}</div>
+        <div class="detail">Tournament games 2003-2025</div>
+    </div>
+    <div class="stat-card orange">
+        <div class="label">Training Samples (W)</div>
+        <div class="value">{{ metrics.womens.num_samples }}</div>
+        <div class="detail">Tournament games 2010-2025</div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 1.5rem">
+    <div class="card-header">
+        <div class="icon" style="background: rgba(59, 130, 246, 0.15)">📊</div>
+        <h3>Model Performance Comparison</h3>
+    </div>
+    <div class="chart-container" style="height: 300px">
+        <canvas id="modelChart"></canvas>
+    </div>
+</div>
+
+<div class="grid-3">
+    <div class="card">
+        <div class="metric-big">
+            <div class="value">{{ '%.4f' % metrics.mens.lr_brier }}</div>
+            <div class="label">Logistic Regression (Men's Brier)</div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="metric-big">
+            <div class="value">{{ '%.4f' % metrics.mens.xgb_brier }}</div>
+            <div class="label">XGBoost (Men's Brier)</div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="metric-big">
+            <div class="value">{{ '%.4f' % metrics.mens.ensemble_brier }}</div>
+            <div class="label">Ensemble (Men's Brier)</div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="alert-box warning">
+    ⚠️ Belum ada model metrics. Jalankan <code>python run_pipeline.py</code> terlebih dahulu.
+</div>
+{% endif %}
+
+<h2 style="margin: 2rem 0 1rem; font-size: 1.3rem">🎯 Strategy Levels</h2>
+
+{% for level in strategy_info.levels %}
+<div class="strategy-card {{ 'active' if level.status == 'active' }}">
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.5rem">
+        <h3>{{ level.name }}</h3>
+        {% if level.status == 'active' %}
+            <span class="badge badge-green">ACTIVE</span>
+        {% elif level.status == 'implemented' %}
+            <span class="badge badge-blue">INCLUDED</span>
+        {% else %}
+            <span class="badge badge-purple">FUTURE</span>
+        {% endif %}
+    </div>
+    <p style="color: var(--text-secondary); font-size: 0.88rem">{{ level.desc }}</p>
+    <ul class="strategy-list">
+        {% for s in level.strategies %}
+        <li>{{ s }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endfor %}
+
+<div class="card" style="margin-top: 1.5rem">
+    <div class="card-header">
+        <div class="icon" style="background: rgba(6, 182, 212, 0.15)">📐</div>
+        <h3>Memahami Brier Score</h3>
+    </div>
+    <div class="desc-box" style="border-left-color: var(--accent-cyan)">
+        <p><strong>Formula:</strong> Brier = mean((predicted_prob - actual_outcome)²)</p>
+        <p style="margin-top: 0.5rem"><strong>Perfect score:</strong> 0.0 — model memprediksi probabilitas 1.0 untuk pemenang dan 0.0 untuk yang kalah di setiap pertandingan.</p>
+        <p style="margin-top: 0.5rem"><strong>Random baseline:</strong> 0.25 — kalau kamu prediksi 0.5 untuk semua pertandingan.</p>
+        <p style="margin-top: 0.5rem"><strong>Good score:</strong> &lt; 0.20 — competitive di Kaggle.</p>
+        <p style="margin-top: 0.5rem"><strong>Top score:</strong> &lt; 0.18 — top leaderboard.</p>
+    </div>
+
+    <div style="margin-top: 1.5rem">
+        <h4 style="margin-bottom: 0.75rem">Brier Score Scale</h4>
+        <div style="display: flex; gap: 4px; height: 30px; border-radius: 8px; overflow: hidden">
+            <div style="flex: 18; background: linear-gradient(90deg, #10b981, #34d399); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; color: #0a0e1a">< 0.18 TOP</div>
+            <div style="flex: 2; background: #22c55e; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; color: #0a0e1a">0.20</div>
+            <div style="flex: 3; background: #f59e0b; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; color: #0a0e1a">0.23</div>
+            <div style="flex: 2; background: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700">0.25</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-muted); margin-top: 4px">
+            <span>Perfect (0.0)</span>
+            <span>Competitive</span>
+            <span>Baseline</span>
+            <span>Random (0.25)</span>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 1.5rem">
+    <div class="card-header">
+        <div class="icon" style="background: rgba(245, 158, 11, 0.15)">💡</div>
+        <h3>Mengapa Ensemble?</h3>
+    </div>
+    <div class="desc-box" style="border-left-color: var(--accent-orange)">
+        <p><strong>Logistic Regression (30%):</strong> Model linear yang stabil dan well-calibrated. Sangat bagus untuk fitur sederhana seperti seed difference. Kurang mampu menangkap interaksi non-linear antar fitur.</p>
+        <p style="margin-top: 0.5rem"><strong>XGBoost (70%):</strong> Gradient boosting yang menangkap interaksi kompleks — misalnya tempo tinggi + pertahanan lemah = kombinasi berbahaya. Lebih powerful tapi berisiko overfit di dataset kecil.</p>
+        <p style="margin-top: 0.5rem"><strong>Ensemble (0.3×LR + 0.7×XGB):</strong> Menggabungkan stabilitas LR dengan kekuatan XGB. Secara empiris menghasilkan Brier Score lebih rendah dibanding model individual.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if metrics %}
+<script>
+const comp = {{ model_comparison|safe }};
+new Chart(document.getElementById('modelChart'), {
+    type: 'bar',
+    data: {
+        labels: comp.labels,
+        datasets: [
+            {
+                label: "Men's Brier Score",
+                data: comp.mens_brier,
+                backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                borderColor: '#3b82f6',
+                borderWidth: 1,
+                borderRadius: 6,
+            },
+            {
+                label: "Women's Brier Score",
+                data: comp.womens_brier,
+                backgroundColor: 'rgba(139, 92, 246, 0.6)',
+                borderColor: '#8b5cf6',
+                borderWidth: 1,
+                borderRadius: 6,
+            }
+        ]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+            legend: { labels: { color: '#94a3b8' } },
+        },
+        scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+            y: {
+                ticks: { color: '#64748b' },
+                grid: { color: 'rgba(255,255,255,0.03)' },
+                title: { display: true, text: 'Brier Score (lower = better)', color: '#64748b' }
+            }
+        }
+    }
+});
+</script>
+{% endif %}
+{% endblock %}
